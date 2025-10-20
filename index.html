@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corrida de Carros</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+            background-color: #333;
+            margin: 0 auto;
+            border: 10px solid black;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+        }
+        #pontuacao {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 24px;
+        }
+        #menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #fff;
+            font-size: 24px;
+        }
+        #menu button {
+            padding: 10px 20px;
+            font-size: 20px;
+            margin: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="jogoCanvas"></canvas>
+
+    <audio id="music-bg" src="Starset - Die For You (Official Audio).mp3" loop></audio>
+    <audio id="sfx-explosion" src="8-bit-explosion-3-340456.mp3"></audio>
+    <audio id="sfx-powerup" src="8-bit-powerup-6768.mp3"></audio>
+    <audio id="sfx-countdown" src="countdown-sound-effect-8-bit-151797.mp3"></audio>
+
+    <div id="menu">
+        <h1>Corrida de Carros</h1>
+        <button onclick="iniciarJogo('facil')">Easy</button>
+        <button onclick="iniciarJogo('medio')">Normal</button>
+        <button onclick="iniciarJogo('dificil')">Hardcore</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("jogoCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const bgMusic = document.getElementById("music-bg");
+        const somExplosion = document.getElementById("sfx-explosion");
+        const somPowerup = document.getElementById("sfx-powerup");
+        const somCountdown = document.getElementById("sfx-countdown");
+
+        // Configuração inicial do jogo
+        let jogoAtivo = false;
+        let velocidadeObstaculos = 5;
+        let pontuacao = 0;
+        let carro, obstaculos, intervaloObstaculos, teclado;
+        let pontosParaAumentoVelocidade = 20;
+
+        // Definir o tamanho do canvas
+        canvas.width = 480;
+        canvas.height = 600;
+
+        // Função para iniciar a música de fundo
+        window.onload = function() {
+            bgMusic.volume = 0.3; // Ajusta o volume da música de fundo
+        };
+
+        // Função para reiniciar o jogo
+        function reiniciarJogo() {
+            jogoAtivo = false;
+            pontuacao = 0;
+            velocidadeObstaculos = 5;
+            intervaloObstaculos = 0;
+            obstaculos = [];
+            teclado = {};
+            document.getElementById("menu").style.display = 'block';
+            cancelarAnimacao();
+        }
+
+        // Função para iniciar o jogo
+        function iniciarJogo(dificuldade) {
+            jogoAtivo = true;
+            document.getElementById("menu").style.display = 'none';
+            carro = {
+                x: canvas.width / 2 - 25,
+                y: canvas.height - 120,
+                largura: 50,
+                altura: 90,
+                velocidade: 5,
+                cor: "#00f"
+            };
+
+            // Ajustar a dificuldade
+            if (dificuldade === 'facil') {
+                velocidadeObstaculos = 4;
+            } else if (dificuldade === 'medio') {
+                velocidadeObstaculos = 6;
+            } else if (dificuldade === 'dificil') {
+                velocidadeObstaculos = 8;
+            }
+
+            obstaculos = [];
+            intervaloObstaculos = 0;
+            pontuacao = 0;
+            teclado = {};
+
+            // Começar a música de fundo ao iniciar o jogo
+            bgMusic.play().catch(() => {
+                console.log("Autoplay bloqueado");
+            });
+
+            atualizarJogo();
+        }
+
+        // Iniciar a contagem regressiva com som
+        somCountdown.play();
+        let tempo = 3;
+        const intervalo = setInterval(() => {
+            tempo--;
+            if (tempo < 0) {
+                clearInterval(intervalo);
+                atualizarJogo();
+            }
+        }, 1000);
+
+        // Função para desenhar o carro
+        function desenharCarro() {
+            ctx.fillStyle = carro.cor;
+            ctx.fillRect(carro.x, carro.y, carro.largura, carro.altura);
+        }
+
+        // Função para mover o carro
+        function moverCarro() {
+            if (teclado["ArrowLeft"] && carro.x > 0) {
+                carro.x -= carro.velocidade;
+            }
+            if (teclado["ArrowRight"] && carro.x < canvas.width - carro.largura) {
+                carro.x += carro.velocidade;
+            }
+        }
+
+        // Função para gerar obstáculos
+        function gerarObstaculo() {
+            let larguraObstaculo = Math.random() * (canvas.width / 2) + 30;
+            let xPosicaoObstaculo = Math.random() * (canvas.width - larguraObstaculo);
+            obstaculos.push({ x: xPosicaoObstaculo, y: -100, largura: larguraObstaculo, altura: 30 });
+        }
+
+        // Função para desenhar os obstáculos
+        function desenharObstaculos() {
+            ctx.fillStyle = "#f00";
+            obstaculos.forEach(obstaculo => {
+                ctx.fillRect(obstaculo.x, obstaculo.y, obstaculo.largura, obstaculo.altura);
+            });
+        }
+
+        // Função para mover os obstáculos
+        function moverObstaculos() {
+            obstaculos.forEach((obstaculo, index) => {
+                obstaculo.y += velocidadeObstaculos;
+                if (obstaculo.y > canvas.height) {
+                    obstaculos.splice(index, 1);
+                    pontuacao += 10; // Adiciona 10 pontos por obstáculo evitado
+                    somPowerup.play(); // Toca o som de powerup
+                }
+            });
+        }
+
+        // Função para detectar colisões
+        function detectarColisao() {
+            for (let obstaculo of obstaculos) {
+                if (
+                    carro.x < obstaculo.x + obstaculo.largura &&
+                    carro.x + carro.largura > obstaculo.x &&
+                    carro.y < obstaculo.y + obstaculo.altura &&
+                    carro.y + carro.altura > obstaculo.y
+                ) {
+                    somExplosion.play();
+                    bgMusic.pause(); 
+                    alert("Você perdeu! Fim de jogo.");
+                    reiniciarJogo();
+                }
+            }
+        }
+
+        // Função para atualizar a pontuação
+        function atualizarPontuacao() {
+            ctx.fillStyle = "#fff";
+            ctx.font = "24px Arial";
+            ctx.fillText("Pontuação: " + pontuacao, 10, 30);
+        }
+
+        // Função principal do jogo
+        function atualizarJogo() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            desenharCarro();
+            moverCarro();
+            desenharObstaculos();
+            moverObstaculos();
+            detectarColisao();
+            atualizarPontuacao();
+
+            // Gerar obstáculos a cada 100 frames
+            if (intervaloObstaculos % 100 === 0) {
+                gerarObstaculo();
+            }
+            intervaloObstaculos++;
+
+            // Aumentar a velocidade a cada 20 pontos
+            if (pontuacao >= pontosParaAumentoVelocidade) {
+                velocidadeObstaculos += 0.5; // Aumenta a velocidade dos obstáculos gradualmente
+                pontosParaAumentoVelocidade += 20; // Atualiza o próximo valor de pontos para aumento de velocidade
+            }
+
+            if (jogoAtivo) {
+                requestAnimationFrame(atualizarJogo);
+            }
+        }
+
+        // Controlar teclas pressionadas
+        window.addEventListener("keydown", (evento) => {
+            teclado[evento.key] = true;
+        });
+
+        window.addEventListener("keyup", (evento) => {
+            teclado[evento.key] = false;
+        });
+
+        // Função para cancelar a animação quando o jogo for reiniciado
+        function cancelarAnimacao() {
+            cancelAnimationFrame(requestAnimationFrame(atualizarJogo));
+        }
+
+        // Iniciar o menu inicial
+        reiniciarJogo();
+    </script>
+</body>
+</html>
